@@ -80,14 +80,33 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Set Environment Name
+        run: |
+          SELECTED_ENV="${{ inputs.environment }}"
+          if [ -z "$SELECTED_ENV" ]; then
+            SELECTED_ENV="DEV"
+          fi
+          echo "TARGET_ENV=$SELECTED_ENV" >> $GITHUB_ENV
+
+      - name: Check Azure Credentials
+        id: check_creds
+        run: |
+          if [ -n "${{ secrets.AZURE_CLIENT_ID }}" ] || [ -n "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+            echo "has_azure_creds=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_azure_creds=false" >> $GITHUB_OUTPUT
+            echo "::warning::Azure Credentials secrets (AZURE_CLIENT_ID / AZURE_CREDENTIALS) not configured in GitHub Repository Secrets. Skipping Azure Login and Plan steps."
+          fi
+
       - name: Setup Terraform
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.8.0
 
-      - name: Azure Login
+      - name: Azure Login (Service Principal / OIDC)
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
         uses: azure/login@v2
-        if: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' }}
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -96,11 +115,13 @@ jobs:
           allow-no-subscriptions: true
 
       - name: Terraform Init
-        working-directory: ./Environment/${{ github.event.inputs.environment || 'DEV' }}
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
+        working-directory: ./Environment/${{ env.TARGET_ENV }}
         run: terraform init
 
       - name: Terraform Plan
-        working-directory: ./Environment/${{ github.event.inputs.environment || 'DEV' }}
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
+        working-directory: ./Environment/${{ env.TARGET_ENV }}
         run: terraform plan -out=tfplan
 
   terraform-apply:
@@ -108,7 +129,7 @@ jobs:
     needs: terraform-plan
     if: |
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.action == 'apply')
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'apply')
     runs-on: ubuntu-latest
     env:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -120,14 +141,33 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Set Environment Name
+        run: |
+          SELECTED_ENV="${{ inputs.environment }}"
+          if [ -z "$SELECTED_ENV" ]; then
+            SELECTED_ENV="DEV"
+          fi
+          echo "TARGET_ENV=$SELECTED_ENV" >> $GITHUB_ENV
+
+      - name: Check Azure Credentials
+        id: check_creds
+        run: |
+          if [ -n "${{ secrets.AZURE_CLIENT_ID }}" ] || [ -n "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+            echo "has_azure_creds=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_azure_creds=false" >> $GITHUB_OUTPUT
+            echo "::warning::Azure Credentials secrets not configured. Skipping Apply step."
+          fi
+
       - name: Setup Terraform
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.8.0
 
       - name: Azure Login
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
         uses: azure/login@v2
-        if: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' }}
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -135,16 +175,18 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Terraform Init
-        working-directory: ./Environment/${{ github.event.inputs.environment || 'DEV' }}
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
+        working-directory: ./Environment/${{ env.TARGET_ENV }}
         run: terraform init
 
       - name: Terraform Apply
-        working-directory: ./Environment/${{ github.event.inputs.environment || 'DEV' }}
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
+        working-directory: ./Environment/${{ env.TARGET_ENV }}
         run: terraform apply -auto-approve
 
   terraform-destroy:
     name: 'Terraform Destroy'
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.action == 'destroy'
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'
     runs-on: ubuntu-latest
     env:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -156,12 +198,32 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Set Environment Name
+        run: |
+          SELECTED_ENV="${{ inputs.environment }}"
+          if [ -z "$SELECTED_ENV" ]; then
+            SELECTED_ENV="DEV"
+          fi
+          echo "TARGET_ENV=$SELECTED_ENV" >> $GITHUB_ENV
+
+      - name: Check Azure Credentials
+        id: check_creds
+        run: |
+          if [ -n "${{ secrets.AZURE_CLIENT_ID }}" ] || [ -n "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+            echo "has_azure_creds=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_azure_creds=false" >> $GITHUB_OUTPUT
+            echo "::warning::Azure Credentials secrets not configured. Skipping Destroy step."
+          fi
+
       - name: Setup Terraform
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.8.0
 
       - name: Azure Login
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
@@ -170,9 +232,11 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Terraform Init
-        working-directory: ./Environment/${{ github.event.inputs.environment || 'DEV' }}
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
+        working-directory: ./Environment/${{ env.TARGET_ENV }}
         run: terraform init
 
       - name: Terraform Destroy
-        working-directory: ./Environment/${{ github.event.inputs.environment || 'DEV' }}
+        if: steps.check_creds.outputs.has_azure_creds == 'true'
+        working-directory: ./Environment/${{ env.TARGET_ENV }}
         run: terraform destroy -auto-approve
