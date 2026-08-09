@@ -91,11 +91,11 @@ jobs:
       - name: Check Azure Credentials
         id: check_creds
         run: |
-          if [ -n "${{ secrets.AZURE_CLIENT_ID }}" ] || [ -n "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+          if [ -n "${{ secrets.AZURE_CREDENTIALS }}" ] || [ -n "${{ secrets.AZURE_CLIENT_ID }}" ]; then
             echo "has_azure_creds=true" >> $GITHUB_OUTPUT
           else
             echo "has_azure_creds=false" >> $GITHUB_OUTPUT
-            echo "::warning::Azure Credentials secrets (AZURE_CLIENT_ID / AZURE_CREDENTIALS) not configured in GitHub Repository Secrets. Skipping Azure Login and Plan steps."
+            echo "::warning::Azure Credentials secret (AZURE_CREDENTIALS) not configured in GitHub Secrets. Skipping Azure Login and Plan steps."
           fi
 
       - name: Setup Terraform
@@ -104,15 +104,11 @@ jobs:
         with:
           terraform_version: 1.8.0
 
-      - name: Azure Login (Service Principal / OIDC)
+      - name: Azure Login
         if: steps.check_creds.outputs.has_azure_creds == 'true'
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          allow-no-subscriptions: true
 
       - name: Terraform Init
         if: steps.check_creds.outputs.has_azure_creds == 'true'
@@ -152,11 +148,11 @@ jobs:
       - name: Check Azure Credentials
         id: check_creds
         run: |
-          if [ -n "${{ secrets.AZURE_CLIENT_ID }}" ] || [ -n "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+          if [ -n "${{ secrets.AZURE_CREDENTIALS }}" ] || [ -n "${{ secrets.AZURE_CLIENT_ID }}" ]; then
             echo "has_azure_creds=true" >> $GITHUB_OUTPUT
           else
             echo "has_azure_creds=false" >> $GITHUB_OUTPUT
-            echo "::warning::Azure Credentials secrets not configured. Skipping Apply step."
+            echo "::warning::Azure Credentials secret (AZURE_CREDENTIALS) not configured. Skipping Apply step."
           fi
 
       - name: Setup Terraform
@@ -170,9 +166,6 @@ jobs:
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Terraform Init
         if: steps.check_creds.outputs.has_azure_creds == 'true'
@@ -209,11 +202,11 @@ jobs:
       - name: Check Azure Credentials
         id: check_creds
         run: |
-          if [ -n "${{ secrets.AZURE_CLIENT_ID }}" ] || [ -n "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+          if [ -n "${{ secrets.AZURE_CREDENTIALS }}" ] || [ -n "${{ secrets.AZURE_CLIENT_ID }}" ]; then
             echo "has_azure_creds=true" >> $GITHUB_OUTPUT
           else
             echo "has_azure_creds=false" >> $GITHUB_OUTPUT
-            echo "::warning::Azure Credentials secrets not configured. Skipping Destroy step."
+            echo "::warning::Azure Credentials secret (AZURE_CREDENTIALS) not configured. Skipping Destroy step."
           fi
 
       - name: Setup Terraform
@@ -227,9 +220,6 @@ jobs:
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Terraform Init
         if: steps.check_creds.outputs.has_azure_creds == 'true'
