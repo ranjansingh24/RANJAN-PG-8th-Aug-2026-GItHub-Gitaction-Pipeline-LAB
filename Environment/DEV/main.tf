@@ -1,3 +1,4 @@
+# Azure Infrastructure Modules Configuration for DEV Environment
 module "resource_azurerm_resource_group" {
   source    = "../../Moudle/Azurerm_Resource_Group"
   rgdeatils = var.rgdeatils
